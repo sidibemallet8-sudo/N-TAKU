@@ -1,0 +1,6 @@
+{
+  "name": "World Taco",
+  "description": "Monde virtuel persistant manga multijoueur avec carte isométrique 2D, 8 quartiers interactifs, profils et présence en direct.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

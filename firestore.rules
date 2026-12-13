@@ -1,0 +1,116 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Helper functions
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidProfile(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 32 &&
+             data.rank in ['E', 'D', 'C', 'B', 'A', 'S'] &&
+             data.xp is number && data.xp >= 0 &&
+             data.tacoCoins is number && data.tacoCoins >= 0 &&
+             data.regionId is string && data.regionId.size() <= 64 &&
+             data.currentDistrictId is string && data.currentDistrictId.size() <= 64;
+    }
+
+    function isValidPresence(data) {
+      return data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.size() >= 2 && data.name.size() <= 32 &&
+             data.regionId is string && data.regionId.size() <= 64 &&
+             data.districtId is string && data.districtId.size() <= 64;
+    }
+
+    function isValidMessage(data) {
+      return data.senderId is string && data.senderId == request.auth.uid &&
+             data.senderName is string && data.senderName.size() <= 32 &&
+             data.content is string && data.content.size() >= 1 && data.content.size() <= 300 &&
+             data.regionId is string && data.regionId.size() <= 64 &&
+             data.districtId is string && data.districtId.size() <= 64;
+    }
+
+    // Test connection doc for diagnostic
+    match /test/connection {
+      allow read: if true;
+    }
+
+    // Player profiles
+    match /player_profiles/{userId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
+                       isValidProfile(incoming()) &&
+                       incoming().rank == 'E' &&
+                       incoming().tacoCoins <= 500;
+      allow update: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
+                       isValidProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       // Economy & Progression integrity protection
+                       incoming().rank == existing().rank &&
+                       incoming().xp == existing().xp &&
+                       incoming().tacoCoins == existing().tacoCoins;
+      allow delete: if false;
+    }
+
+    // Real-time player presence on the map
+    match /player_presence/{userId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
+                               isValidPresence(incoming());
+      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+    }
+
+    // District public chat messages
+    match /public_messages/{messageId} {
+      allow read: if isSignedIn();
+      allow create: if isSignedIn() && isValidId(messageId) && isValidMessage(incoming());
+      allow update, delete: if false;
+    }
+
+    // Private conversations
+    match /private_conversations/{conversationId} {
+      allow read: if isSignedIn() && request.auth.uid in resource.data.participantIds;
+      allow create: if isSignedIn() && isValidId(conversationId) &&
+                       request.auth.uid in incoming().participantIds &&
+                       incoming().participantIds.size() == 2;
+      allow update: if isSignedIn() && request.auth.uid in resource.data.participantIds &&
+                       incoming().participantIds == existing().participantIds;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() &&
+                       request.auth.uid in get(/databases/$(database)/documents/private_conversations/$(conversationId)).data.participantIds;
+        allow create: if isSignedIn() && isValidId(messageId) &&
+                         incoming().senderId == request.auth.uid &&
+                         incoming().content is string && incoming().content.size() <= 500 &&
+                         request.auth.uid in get(/databases/$(database)/documents/private_conversations/$(conversationId)).data.participantIds;
+        allow update, delete: if false;
+      }
+    }
+
+    // World Events
+    match /world_events/{eventId} {
+      allow read: if isSignedIn();
+      allow write: if false;
+    }
+  }
+}

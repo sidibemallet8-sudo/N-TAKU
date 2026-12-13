@@ -1,0 +1,295 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Profil de joueur persistant dans World Taco",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Identifiant Firebase Auth du joueur",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Nom du citoyen manga",
+          "minLength": 2,
+          "maxLength": 32,
+          "pattern": "^[a-zA-Z0-9_\\-\\s]+$"
+        },
+        "tag": {
+          "type": "string",
+          "description": "Tag unique du citoyen (ex: #TC-1234)",
+          "maxLength": 16
+        },
+        "rank": {
+          "type": "string",
+          "description": "Rang civique manga (E, D, C, B, A, S)",
+          "enum": ["E", "D", "C", "B", "A", "S"]
+        },
+        "xp": {
+          "type": "number",
+          "description": "Points d'expérience actuels"
+        },
+        "tacoCoins": {
+          "type": "number",
+          "description": "Solde de monnaie virtuelle Taco Coins"
+        },
+        "regionId": {
+          "type": "string",
+          "description": "Région actuelle du joueur",
+          "maxLength": 64
+        },
+        "currentDistrictId": {
+          "type": "string",
+          "description": "Quartier actuel du joueur",
+          "maxLength": 64
+        },
+        "status": {
+          "type": "string",
+          "description": "Statut de présence ou d'activité",
+          "maxLength": 64
+        },
+        "title": {
+          "type": "string",
+          "description": "Titre honorifique ou civique",
+          "maxLength": 64
+        },
+        "clan": {
+          "type": "string",
+          "description": "Nom du clan ou de la famille",
+          "maxLength": 64
+        },
+        "bio": {
+          "type": "string",
+          "description": "Biographie courte du personnage",
+          "maxLength": 280
+        },
+        "avatar": {
+          "type": "object",
+          "description": "Configuration visuelle de l'avatar manga"
+        },
+        "position": {
+          "type": "object",
+          "description": "Position isométrique dans le quartier {x, y}"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Date de création du citoyen"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Date de dernière mise à jour"
+        }
+      },
+      "required": ["userId", "name", "rank", "xp", "tacoCoins", "regionId", "currentDistrictId"]
+    },
+    "PlayerPresence": {
+      "title": "PlayerPresence",
+      "description": "Présence temps réel et coordonnées du joueur sur la carte",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "rank": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "regionId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "districtId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "avatar": {
+          "type": "object"
+        },
+        "position": {
+          "type": "object"
+        },
+        "status": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "lastPing": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["userId", "name", "regionId", "districtId", "lastPing"]
+    },
+    "PublicMessage": {
+      "title": "PublicMessage",
+      "description": "Message de chat public dans un quartier",
+      "type": "object",
+      "properties": {
+        "regionId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "districtId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "senderName": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "senderRank": {
+          "type": "string",
+          "maxLength": 8
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["regionId", "districtId", "senderId", "senderName", "content", "createdAt"]
+    },
+    "PrivateConversation": {
+      "title": "PrivateConversation",
+      "description": "Conversation privée entre deux citoyens",
+      "type": "object",
+      "properties": {
+        "participantIds": {
+          "type": "array",
+          "description": "Liste des deux identifiants de participants"
+        },
+        "participantNames": {
+          "type": "object",
+          "description": "Noms des participants indexés par UID"
+        },
+        "lastMessage": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["participantIds", "updatedAt"]
+    },
+    "PrivateMessage": {
+      "title": "PrivateMessage",
+      "description": "Message individuel dans une conversation privée",
+      "type": "object",
+      "properties": {
+        "conversationId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "senderId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "receiverId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["conversationId", "senderId", "receiverId", "content", "createdAt"]
+    },
+    "WorldEvent": {
+      "title": "WorldEvent",
+      "description": "Événement civique, festival ou tournoi dans la ville",
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "type": {
+          "type": "string",
+          "maxLength": 32
+        },
+        "districtId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "active": {
+          "type": "boolean"
+        },
+        "startsAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "endsAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["title", "type", "districtId", "description", "active"]
+    }
+  },
+  "firestore": {
+    "/player_profiles/{userId}": {
+      "schema": {
+        "$ref": "UserProfile"
+      },
+      "description": "Profils persistants des citoyens de World Taco"
+    },
+    "/player_presence/{userId}": {
+      "schema": {
+        "$ref": "PlayerPresence"
+      },
+      "description": "État temps réel de présence et position des joueurs"
+    },
+    "/public_messages/{messageId}": {
+      "schema": {
+        "$ref": "PublicMessage"
+      },
+      "description": "Flux de messages publics des quartiers"
+    },
+    "/private_conversations/{conversationId}": {
+      "schema": {
+        "$ref": "PrivateConversation"
+      },
+      "description": "Canaux de messagerie privée entre joueurs"
+    },
+    "/private_conversations/{conversationId}/messages/{messageId}": {
+      "schema": {
+        "$ref": "PrivateMessage"
+      },
+      "description": "Messages échangés dans une conversation privée"
+    },
+    "/world_events/{eventId}": {
+      "schema": {
+        "$ref": "WorldEvent"
+      },
+      "description": "Événements mondiaux publics"
+    }
+  }
+}
