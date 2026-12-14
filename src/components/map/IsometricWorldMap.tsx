@@ -15,6 +15,8 @@ interface IsometricWorldMapProps {
   onChangeDistrict: (districtId: DistrictId) => void;
   onUpdatePosition: (pos: Point2D) => void;
   onOpenDressing?: () => void;
+  onStartPrivateMessage?: (recipientId: string, recipientName: string) => void;
+  onSwitchTo3D?: () => void;
 }
 
 export const IsometricWorldMap: React.FC<IsometricWorldMapProps> = ({
@@ -23,6 +25,8 @@ export const IsometricWorldMap: React.FC<IsometricWorldMapProps> = ({
   onChangeDistrict,
   onUpdatePosition,
   onOpenDressing,
+  onStartPrivateMessage,
+  onSwitchTo3D,
 }) => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
@@ -699,6 +703,19 @@ export const IsometricWorldMap: React.FC<IsometricWorldMapProps> = ({
           >
             <span>🎯</span> Centrer
           </button>
+          {onSwitchTo3D && (
+            <button
+              type="button"
+              onClick={() => {
+                playClickSound();
+                onSwitchTo3D();
+              }}
+              aria-label="Passer au prototype Monde 3D"
+              className="px-2.5 h-8 rounded-lg bg-amber-500 hover:bg-amber-400 text-stone-950 text-xs font-bold whitespace-nowrap transition-colors"
+            >
+              Monde 3D
+            </button>
+          )}
         </div>
       </div>
 
@@ -789,8 +806,12 @@ export const IsometricWorldMap: React.FC<IsometricWorldMapProps> = ({
         player={inspectedPlayer}
         onClose={() => setInspectedPlayer(null)}
         onSendPrivateMessage={(id, name) => {
-          triggerToast(`Ouverture du canal privé avec ${name}...`);
           setInspectedPlayer(null);
+          if (onStartPrivateMessage) {
+            onStartPrivateMessage(id, name);
+          } else {
+            triggerToast(`Ouverture du canal privé avec ${name}...`);
+          }
         }}
       />
 

@@ -130,9 +130,13 @@
     },
     "PublicMessage": {
       "title": "PublicMessage",
-      "description": "Message de chat public dans un quartier",
+      "description": "Message de chat public dans un quartier (identité vérifiée contre player_profiles)",
       "type": "object",
       "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
         "regionId": {
           "type": "string",
           "maxLength": 64
@@ -147,11 +151,12 @@
         },
         "senderName": {
           "type": "string",
+          "minLength": 2,
           "maxLength": 32
         },
         "senderRank": {
           "type": "string",
-          "maxLength": 8
+          "enum": ["E", "D", "C", "B", "A", "S"]
         },
         "content": {
           "type": "string",
@@ -163,37 +168,53 @@
           "format": "date-time"
         }
       },
-      "required": ["regionId", "districtId", "senderId", "senderName", "content", "createdAt"]
+      "required": ["id", "regionId", "districtId", "senderId", "senderName", "senderRank", "content", "createdAt"]
     },
     "PrivateConversation": {
       "title": "PrivateConversation",
-      "description": "Conversation privée entre deux citoyens",
+      "description": "Conversation privée bilatérale entre exactement deux citoyens distincts",
       "type": "object",
       "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
         "participantIds": {
           "type": "array",
-          "description": "Liste des deux identifiants de participants"
+          "description": "Liste immuable de deux identifiants de participants distincts"
         },
         "participantNames": {
           "type": "object",
-          "description": "Noms des participants indexés par UID"
+          "description": "Noms des deux participants indexés par UID (immuables)"
+        },
+        "createdBy": {
+          "type": "string",
+          "maxLength": 128
         },
         "lastMessage": {
           "type": "string",
           "maxLength": 300
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
         },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
         }
       },
-      "required": ["participantIds", "updatedAt"]
+      "required": ["id", "participantIds", "participantNames", "createdBy", "lastMessage", "createdAt", "updatedAt"]
     },
     "PrivateMessage": {
       "title": "PrivateMessage",
       "description": "Message individuel dans une conversation privée",
       "type": "object",
       "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128
+        },
         "conversationId": {
           "type": "string",
           "maxLength": 128
@@ -216,7 +237,7 @@
           "format": "date-time"
         }
       },
-      "required": ["conversationId", "senderId", "receiverId", "content", "createdAt"]
+      "required": ["id", "conversationId", "senderId", "receiverId", "content", "createdAt"]
     },
     "WorldEvent": {
       "title": "WorldEvent",

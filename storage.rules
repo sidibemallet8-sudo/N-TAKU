@@ -1,0 +1,50 @@
+rules_version = '2';
+
+// Firebase Storage Security Rules — World Taco (PREPARED / NOT ACTIVATED YET)
+// NOTE: Firebase Storage is NOT currently used by the frontend (avatars are SVG JSON in Firestore).
+// These rules are prepared according to Zero-Trust least privilege before any future activation:
+// - Default deny on all paths.
+// - Never allow public unauthenticated access to player files.
+// - Strict owner confinement, file size caps, and MIME-type validation.
+service firebase.storage {
+  match /b/{bucket}/o {
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidImageUpload(maxSizeBytes) {
+      return request.resource != null &&
+             request.resource.size <= maxSizeBytes &&
+             request.resource.contentType.matches('^image/(png|jpeg|webp)$');
+    }
+
+    // Global default-deny safety net
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+
+    // Future player avatar custom images (authenticated citizens only, owner-only writes, <= 2 MiB)
+    match /players/{userId}/avatars/{fileName} {
+      allow read: if isSignedIn() &&
+                     fileName.matches('^[a-zA-Z0-9_\\-]{1,64}\\.(png|jpg|jpeg|webp)$');
+      allow write: if isOwner(userId) &&
+                      fileName.matches('^[a-zA-Z0-9_\\-]{1,64}\\.(png|jpg|jpeg|webp)$') &&
+                      isValidImageUpload(2 * 1024 * 1024);
+      allow delete: if isOwner(userId);
+    }
+
+    // Future private player files/exports (strictly owner-only read/write, never public)
+    match /players/{userId}/private/{fileName} {
+      allow read: if isOwner(userId);
+      allow write: if isOwner(userId) &&
+                      request.resource != null &&
+                      request.resource.size <= 5 * 1024 * 1024;
+      allow delete: if isOwner(userId);
+    }
+  }
+}

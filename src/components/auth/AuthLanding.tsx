@@ -4,12 +4,18 @@ import { playClickSound, playFanfareSound } from '../../utils/audio';
 
 interface AuthLandingProps {
   onLoginWithGoogle: () => void;
+  onEnter3DPrototype?: () => void;
   loading: boolean;
+  authError?: string | null;
+  onClearAuthError?: () => void;
 }
 
 export const AuthLanding: React.FC<AuthLandingProps> = ({
   onLoginWithGoogle,
+  onEnter3DPrototype,
   loading,
+  authError,
+  onClearAuthError,
 }) => {
   return (
     <div className="relative min-h-screen w-full bg-slate-950 text-slate-100 flex flex-col justify-between overflow-x-hidden selection:bg-cyan-500 selection:text-slate-950">
@@ -49,8 +55,8 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
           </span>
           <button
             onClick={() => {
-              playClickSound();
               onLoginWithGoogle();
+              playClickSound();
             }}
             disabled={loading}
             className="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 border border-cyan-500/50 text-cyan-300 font-semibold text-xs transition-colors shadow-sm"
@@ -74,24 +80,60 @@ export const AuthLanding: React.FC<AuthLandingProps> = ({
         </h2>
 
         <p className="mt-5 text-sm sm:text-base text-slate-300 max-w-2xl leading-relaxed">
-          Incarnez votre citoyen, personnalisez votre avatar manga avec vos auras d’énergie, explorez 8 quartiers isométriques vivants, rencontrez d'autres joueurs en direct et participez à la fondation de notre société virtuelle.
+          Incarnez votre citoyen, personnalisez votre personnage en 3D, explorez le nouveau quartier urbain africain à la troisième personne ainsi que les 8 quartiers de Neo-Taco Prime.
         </p>
 
         {/* Big Start Action CTA */}
         <div className="mt-8 flex flex-col sm:flex-row items-center gap-4">
           <button
             onClick={() => {
-              playFanfareSound();
               onLoginWithGoogle();
+              playFanfareSound();
             }}
             disabled={loading}
-            className="px-8 py-4 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 text-white font-extrabold text-sm uppercase tracking-wider transition-all shadow-xl shadow-cyan-950/80 hover:scale-105 active:scale-95 flex items-center gap-2"
+            className="px-8 py-4 rounded-2xl bg-gradient-to-r from-cyan-500 via-blue-600 to-indigo-600 hover:from-cyan-400 hover:to-indigo-500 disabled:opacity-60 disabled:cursor-not-allowed text-white font-extrabold text-sm uppercase tracking-wider transition-all shadow-xl shadow-cyan-950/80 hover:scale-105 active:scale-95 flex items-center gap-2"
           >
             <span>✨</span>
             <span>{loading ? 'Connexion en cours...' : 'Entrer dans Neo-Taco Prime'}</span>
             <span>➔</span>
           </button>
+
+          {onEnter3DPrototype && (
+            <button
+              type="button"
+              data-start="true"
+              onClick={() => {
+                playClickSound();
+                onEnter3DPrototype();
+              }}
+              className="px-6 py-4 rounded-2xl bg-amber-500 hover:bg-amber-400 text-stone-950 font-extrabold text-sm tracking-wide transition-colors shadow-xl whitespace-nowrap"
+            >
+              Explorer le Prototype 3D
+            </button>
+          )}
         </div>
+
+        {authError && (
+          <div
+            role="alert"
+            className="mt-5 max-w-xl w-full px-4 py-3 rounded-xl bg-amber-950/80 border border-amber-500/50 text-amber-200 text-xs text-left flex items-start justify-between gap-3 shadow-lg"
+          >
+            <div className="space-y-1">
+              <p className="font-bold text-amber-100">Connexion Google interrompue</p>
+              <p className="leading-relaxed text-amber-200/90">{authError}</p>
+            </div>
+            {onClearAuthError && (
+              <button
+                type="button"
+                onClick={onClearAuthError}
+                aria-label="Fermer l’alerte de connexion"
+                className="shrink-0 px-2 py-1 rounded-lg bg-amber-900/70 hover:bg-amber-800/80 text-amber-100 font-bold text-[11px] transition-colors"
+              >
+                Fermer
+              </button>
+            )}
+          </div>
+        )}
 
         {/* Security & Tech Integrity pill */}
         <div className="mt-4 flex flex-wrap justify-center items-center gap-4 text-[11px] font-mono text-slate-400">

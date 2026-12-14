@@ -7,29 +7,55 @@ import {
   where,
   limit,
 } from 'firebase/firestore';
-import { db, handleFirestoreError, OperationType } from './firebase';
+import { auth, db, handleFirestoreError, OperationType } from './firebase';
 import { UserProfile } from '../types/player';
 import { DistrictId } from '../types/world';
+import { PublicMessage } from '../types/chat';
 
-export interface PublicMessage {
-  id: string;
-  regionId: string;
-  districtId: string;
-  senderId: string;
-  senderName: string;
-  senderRank: string;
-  content: string;
-  createdAt: string;
-}
+export type { PublicMessage };
+
+import {
+  VALID_DISTRICT_IDS as VALID_DISTRICTS,
+  VALID_REGION_IDS as VALID_REGIONS,
+  checkPublicChatRateLimit,
+  resetPublicChatRateLimit,
+  RateLimitCheckResult,
+} from '../security/securityHelpers';
+
+export { checkPublicChatRateLimit, resetPublicChatRateLimit };
+export type { RateLimitCheckResult };
 
 export async function sendPublicMessage(
   districtId: DistrictId,
   regionId: string,
   profile: UserProfile,
   content: string
-) {
+): Promise<void> {
+  const currentUser = auth.currentUser;
+  if (!currentUser || currentUser.uid !== profile.userId) {
+    throw new Error('Authentification requise pour publier dans le chat de quartier.');
+  }
+
+  if (!VALID_DISTRICTS.includes(districtId)) {
+    throw new Error('Quartier invalide.');
+  }
+
+  if (!VALID_REGIONS.includes(regionId)) {
+    throw new Error('Région invalide.');
+  }
+
   const trimmed = content.trim();
-  if (!trimmed || trimmed.length > 300) return;
+  if (trimmed.length < 1) {
+    throw new Error('Le message ne peut pas être vide.');
+  }
+  if (trimmed.length > 300) {
+    throw new Error('Le message ne doit pas dépasser 300 caractères.');
+  }
+
+  const rateCheck = checkPublicChatRateLimit(currentUser.uid, trimmed);
+  if (!rateCheck.allowed) {
+    throw new Error(rateCheck.reason || 'Envoi temporairement limité.');
+  }
 
   const messagesCol = collection(db, 'public_messages');
   const messageDoc = doc(messagesCol);
@@ -39,7 +65,7 @@ export async function sendPublicMessage(
     id: messageId,
     regionId,
     districtId,
-    senderId: profile.userId,
+    senderId: currentUser.uid,
     senderName: profile.name,
     senderRank: profile.rank,
     content: trimmed,
@@ -58,6 +84,11 @@ export function subscribeToDistrictChat(
   districtId: DistrictId,
   onMessages: (messages: PublicMessage[]) => void
 ) {
+  if (!auth.currentUser || !VALID_DISTRICTS.includes(districtId)) {
+    onMessages([]);
+    return () => {};
+  }
+
   const messagesCol = collection(db, 'public_messages');
   const q = query(
     messagesCol,

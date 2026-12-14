@@ -20,10 +20,12 @@ export const DistrictChat: React.FC<DistrictChatProps> = ({
   const [inputVal, setInputVal] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const [isSending, setIsSending] = useState(false);
+  const [chatError, setChatError] = useState<string | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   // Subscribe to live Firestore public messages
   useEffect(() => {
+    setChatError(null);
     if (!auth.currentUser) {
       setMessages([
         {
@@ -45,7 +47,7 @@ export const DistrictChat: React.FC<DistrictChatProps> = ({
     });
 
     return () => unsubscribe();
-  }, [districtId]);
+  }, [districtId, districtName]);
 
   // Scroll to bottom on new messages
   useEffect(() => {
@@ -59,6 +61,7 @@ export const DistrictChat: React.FC<DistrictChatProps> = ({
     const content = inputVal.trim();
     if (!content || isSending) return;
 
+    setChatError(null);
     setIsSending(true);
     playStepSound();
     if (!auth.currentUser) {
@@ -85,6 +88,11 @@ export const DistrictChat: React.FC<DistrictChatProps> = ({
       setInputVal('');
     } catch (err) {
       console.error('Failed to post public message:', err);
+      setChatError(
+        err instanceof Error
+          ? err.message
+          : 'Impossible de publier le message pour le moment.'
+      );
     } finally {
       setIsSending(false);
     }
@@ -202,6 +210,24 @@ export const DistrictChat: React.FC<DistrictChatProps> = ({
             )}
             <div ref={messagesEndRef} />
           </div>
+
+          {/* Rate-limit / validation error feedback */}
+          {chatError && (
+            <div
+              role="alert"
+              className="px-3 py-1.5 bg-red-950/80 border-t border-red-500/40 text-[11px] text-red-200 flex items-center justify-between gap-2"
+            >
+              <span>{chatError}</span>
+              <button
+                type="button"
+                onClick={() => setChatError(null)}
+                aria-label="Fermer le message d'erreur"
+                className="text-red-300 hover:text-white font-bold"
+              >
+                ✕
+              </button>
+            </div>
+          )}
 
           {/* Message Input Box */}
           <form

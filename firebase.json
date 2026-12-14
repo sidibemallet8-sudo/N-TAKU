@@ -1,0 +1,16 @@
+{
+  "firestore": {
+    "database": "ai-studio-worldtaco-88ad8ad1-5071-4f96-b45f-4abda6127e7f",
+    "rules": "firestore.rules"
+  },
+  "storage": {
+    "rules": "storage.rules"
+  },
+  "emulators": {
+    "firestore": {
+      "host": "127.0.0.1",
+      "port": 8080
+    },
+    "singleProjectMode": true
+  }
+}

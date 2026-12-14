@@ -1,0 +1,40 @@
+{
+  "name": "world-taco-backend",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Independent HTTP backend for World Taco (N-TAKU) connected to Cloud Firestore via Firebase Admin SDK",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "main": "dist/server.js",
+  "scripts": {
+    "dev": "tsx watch src/server.ts",
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/server.js",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "lint": "eslint src tests",
+    "test:unit": "tsx --test tests/unit/configAndFirebase.test.ts tests/unit/servicesAndValidators.test.ts",
+    "test:integration": "tsx --test tests/integration/api.integration.test.ts",
+    "test": "npm run test:unit && npm run test:integration",
+    "clean": "node -e \"import('node:fs').then(fs => fs.rmSync('dist', { recursive: true, force: true }))\""
+  },
+  "dependencies": {
+    "dotenv": "^16.4.7",
+    "express": "^4.21.2",
+    "express-rate-limit": "^7.5.0",
+    "firebase-admin": "^14.6.0",
+    "helmet": "^8.1.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.23.0",
+    "@types/express": "^4.17.21",
+    "@types/node": "^22.14.0",
+    "eslint": "^9.23.0",
+    "globals": "^16.0.0",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.28.0"
+  }
+}

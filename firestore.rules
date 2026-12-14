@@ -2,12 +2,16 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Global default-deny safety net
+    // =========================================================================
+    // 0. GLOBAL SAFETY NET — ZERO-TRUST DEFAULT DENY
+    // =========================================================================
     match /{document=**} {
       allow read, write: if false;
     }
 
-    // Helper functions
+    // =========================================================================
+    // 1. GLOBAL HELPER PRIMITIVES
+    // =========================================================================
     function isSignedIn() {
       return request.auth != null;
     }
@@ -24,92 +28,378 @@ service cloud.firestore {
       return id is string && id.size() > 0 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
     }
 
+    function isValidIsoTimestamp(val) {
+      return val is string && val.size() >= 10 && val.size() <= 40;
+    }
+
+    function isValidHexColor(val) {
+      return val is string && val.size() == 7 && val.matches('^#[0-9a-fA-F]{6}$');
+    }
+
+    function isValidRegion(regionId) {
+      return regionId in ['region_neo_taco_prime'];
+    }
+
+    function isValidDistrict(districtId) {
+      return districtId in [
+        'district_admin',
+        'district_politics',
+        'district_commerce',
+        'district_missions',
+        'district_residential',
+        'district_combat',
+        'district_events',
+        'district_security'
+      ];
+    }
+
+    function isValidPosition(pos) {
+      return pos is map &&
+             pos.keys().hasAll(['x', 'y']) &&
+             pos.keys().hasOnly(['x', 'y']) &&
+             pos.x is number &&
+             pos.y is number &&
+             pos.x >= 0 && pos.x <= 13 &&
+             pos.y >= 0 && pos.y <= 13;
+    }
+
+    function isValidAvatar(avatar) {
+      return avatar is map &&
+             avatar.keys().hasAll([
+               'gender', 'skinTone', 'hairStyle', 'hairColor',
+               'eyeStyle', 'eyeColor', 'outfit', 'outfitColor',
+               'accessory', 'aura'
+             ]) &&
+             avatar.keys().hasOnly([
+               'gender', 'skinTone', 'hairStyle', 'hairColor',
+               'eyeStyle', 'eyeColor', 'outfit', 'outfitColor',
+               'accessory', 'aura'
+             ]) &&
+             avatar.gender in ['shonen', 'shojo', 'cyber'] &&
+             isValidHexColor(avatar.skinTone) &&
+             avatar.hairStyle in ['spiky', 'shinobi', 'samurai_ponytail', 'cyber_bob', 'twin_tails', 'flowing'] &&
+             isValidHexColor(avatar.hairColor) &&
+             avatar.eyeStyle in ['sharp_hero', 'calm_orbs', 'cyber_reticle', 'mystic'] &&
+             isValidHexColor(avatar.eyeColor) &&
+             avatar.outfit in ['street_haori', 'shinobi_tactical', 'academy_uniform', 'cyber_jacket', 'champion_coat'] &&
+             isValidHexColor(avatar.outfitColor) &&
+             avatar.accessory in ['none', 'combat_scars', 'shonen_bandage', 'cyber_visor', 'ninja_mask', 'audio_headset'] &&
+             avatar.aura in ['none', 'golden_ki', 'cyber_cyan', 'purple_flame', 'spirit_wind'];
+    }
+
+    // =========================================================================
+    // 2. ENTITY VALIDATION BLUEPRINTS
+    // =========================================================================
+
     function isValidProfile(data) {
-      return data.userId is string && data.userId == request.auth.uid &&
-             data.name is string && data.name.size() >= 2 && data.name.size() <= 32 &&
+      return data.keys().hasAll([
+               'userId', 'name', 'tag', 'rank', 'xp', 'tacoCoins',
+               'regionId', 'currentDistrictId', 'status', 'title',
+               'clan', 'bio', 'avatar', 'position', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'name', 'tag', 'rank', 'xp', 'tacoCoins',
+               'regionId', 'currentDistrictId', 'status', 'title',
+               'clan', 'bio', 'avatar', 'position', 'createdAt', 'updatedAt'
+             ]) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.trim().size() >= 2 && data.name.size() <= 32 &&
+             data.tag is string && data.tag.size() == 8 && data.tag.matches('^#TC-[0-9]{4}$') &&
              data.rank in ['E', 'D', 'C', 'B', 'A', 'S'] &&
-             data.xp is number && data.xp >= 0 &&
-             data.tacoCoins is number && data.tacoCoins >= 0 &&
-             data.regionId is string && data.regionId.size() <= 64 &&
-             data.currentDistrictId is string && data.currentDistrictId.size() <= 64;
+             data.xp is int && data.xp >= 0 &&
+             data.tacoCoins is int && data.tacoCoins >= 0 &&
+             isValidRegion(data.regionId) &&
+             isValidDistrict(data.currentDistrictId) &&
+             data.status is string && data.status.trim().size() >= 1 && data.status.size() <= 64 &&
+             data.title is string && data.title.trim().size() >= 1 && data.title.size() <= 64 &&
+             data.clan is string && data.clan.trim().size() >= 1 && data.clan.size() <= 64 &&
+             data.bio is string && data.bio.size() <= 280 &&
+             isValidAvatar(data.avatar) &&
+             isValidPosition(data.position) &&
+             isValidIsoTimestamp(data.createdAt) &&
+             isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidInitialProfile(data) {
+      return data.rank == 'E' &&
+             data.xp == 50 &&
+             data.tacoCoins == 500 &&
+             data.regionId == 'region_neo_taco_prime' &&
+             data.currentDistrictId == 'district_admin' &&
+             data.title == 'Citoyen Éveillé' &&
+             data.clan == 'Indépendant';
     }
 
     function isValidPresence(data) {
-      return data.userId is string && data.userId == request.auth.uid &&
-             data.name is string && data.name.size() >= 2 && data.name.size() <= 32 &&
-             data.regionId is string && data.regionId.size() <= 64 &&
-             data.districtId is string && data.districtId.size() <= 64;
+      return data.keys().hasAll([
+               'userId', 'name', 'rank', 'regionId', 'districtId',
+               'avatar', 'position', 'status', 'lastPing'
+             ]) &&
+             data.keys().hasOnly([
+               'userId', 'name', 'rank', 'regionId', 'districtId',
+               'avatar', 'position', 'status', 'lastPing'
+             ]) &&
+             data.userId is string && data.userId == request.auth.uid &&
+             data.name is string && data.name.trim().size() >= 2 && data.name.size() <= 32 &&
+             data.rank in ['E', 'D', 'C', 'B', 'A', 'S'] &&
+             isValidRegion(data.regionId) &&
+             isValidDistrict(data.districtId) &&
+             isValidAvatar(data.avatar) &&
+             isValidPosition(data.position) &&
+             data.status is string && data.status.trim().size() >= 1 && data.status.size() <= 64 &&
+             isValidIsoTimestamp(data.lastPing);
     }
 
-    function isValidMessage(data) {
-      return data.senderId is string && data.senderId == request.auth.uid &&
-             data.senderName is string && data.senderName.size() <= 32 &&
-             data.content is string && data.content.size() >= 1 && data.content.size() <= 300 &&
-             data.regionId is string && data.regionId.size() <= 64 &&
-             data.districtId is string && data.districtId.size() <= 64;
+    function matchesOfficialProfile(userId, name, rank, regionId) {
+      let profilePath = /databases/$(database)/documents/player_profiles/$(userId);
+      return exists(profilePath) &&
+             get(profilePath).data.userId == userId &&
+             get(profilePath).data.name == name &&
+             get(profilePath).data.rank == rank &&
+             get(profilePath).data.regionId == regionId;
     }
 
-    // Test connection doc for diagnostic
+    function isValidPublicMessage(data, messageId) {
+      return data.keys().hasAll([
+               'id', 'regionId', 'districtId', 'senderId',
+               'senderName', 'senderRank', 'content', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'regionId', 'districtId', 'senderId',
+               'senderName', 'senderRank', 'content', 'createdAt'
+             ]) &&
+             data.id is string && data.id == messageId &&
+             data.senderId is string && data.senderId == request.auth.uid &&
+             data.senderName is string && data.senderName.trim().size() >= 2 && data.senderName.size() <= 32 &&
+             data.senderRank in ['E', 'D', 'C', 'B', 'A', 'S'] &&
+             isValidRegion(data.regionId) &&
+             isValidDistrict(data.districtId) &&
+             data.content is string && data.content.trim().size() >= 1 && data.content.size() <= 300 &&
+             isValidIsoTimestamp(data.createdAt);
+    }
+
+    function isValidConversation(data, conversationId) {
+      return data.keys().hasAll([
+               'id', 'participantIds', 'participantNames', 'createdBy',
+               'lastMessage', 'createdAt', 'updatedAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'participantIds', 'participantNames', 'createdBy',
+               'lastMessage', 'createdAt', 'updatedAt'
+             ]) &&
+             data.id is string && data.id == conversationId &&
+             data.participantIds is list &&
+             data.participantIds.size() == 2 &&
+             isValidId(data.participantIds[0]) &&
+             isValidId(data.participantIds[1]) &&
+             data.participantIds[0] != data.participantIds[1] &&
+             data.participantNames is map &&
+             data.participantNames.keys().hasAll(data.participantIds) &&
+             data.participantNames.keys().hasOnly(data.participantIds) &&
+             data.participantNames[data.participantIds[0]] is string &&
+             data.participantNames[data.participantIds[0]].trim().size() >= 2 &&
+             data.participantNames[data.participantIds[0]].size() <= 32 &&
+             data.participantNames[data.participantIds[1]] is string &&
+             data.participantNames[data.participantIds[1]].trim().size() >= 2 &&
+             data.participantNames[data.participantIds[1]].size() <= 32 &&
+             data.createdBy is string &&
+             data.createdBy in data.participantIds &&
+             data.lastMessage is string && data.lastMessage.size() <= 300 &&
+             isValidIsoTimestamp(data.createdAt) &&
+             isValidIsoTimestamp(data.updatedAt);
+    }
+
+    function isValidPrivateMessage(data, conversationId, messageId, convData) {
+      return data.keys().hasAll([
+               'id', 'conversationId', 'senderId', 'receiverId', 'content', 'createdAt'
+             ]) &&
+             data.keys().hasOnly([
+               'id', 'conversationId', 'senderId', 'receiverId', 'content', 'createdAt'
+             ]) &&
+             data.id is string && data.id == messageId &&
+             data.conversationId is string && data.conversationId == conversationId &&
+             data.senderId is string && data.senderId == request.auth.uid &&
+             data.receiverId is string &&
+             data.receiverId in convData.participantIds &&
+             data.receiverId != request.auth.uid &&
+             data.content is string && data.content.trim().size() >= 1 && data.content.size() <= 500 &&
+             isValidIsoTimestamp(data.createdAt);
+    }
+
+    // =========================================================================
+    // 3. COLLECTION RULES
+    // =========================================================================
+
+    // Startup connectivity check (read-only diagnostic doc, no PII)
     match /test/connection {
-      allow read: if true;
+      allow get: if true;
+      allow list, write: if false;
     }
 
-    // Player profiles
+    // Player profiles — Public character state (no PII stored here).
+    // Economic & progression fields (rank, xp, tacoCoins, title, clan) are immutable
+    // from clients and reserved for future server-side Firebase Admin SDK mutations.
     match /player_profiles/{userId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() &&
+                     isValidRegion(resource.data.regionId);
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
                        isValidProfile(incoming()) &&
-                       incoming().rank == 'E' &&
-                       incoming().tacoCoins <= 500;
-      allow update: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
+                       isValidInitialProfile(incoming());
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
                        isValidProfile(incoming()) &&
                        incoming().userId == existing().userId &&
-                       // Economy & Progression integrity protection
+                       incoming().tag == existing().tag &&
+                       incoming().createdAt == existing().createdAt &&
                        incoming().rank == existing().rank &&
                        incoming().xp == existing().xp &&
-                       incoming().tacoCoins == existing().tacoCoins;
+                       incoming().tacoCoins == existing().tacoCoins &&
+                       incoming().regionId == existing().regionId &&
+                       incoming().title == existing().title &&
+                       incoming().clan == existing().clan &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'bio', 'status', 'avatar',
+                         'currentDistrictId', 'position', 'updatedAt'
+                       ]);
+
       allow delete: if false;
     }
 
-    // Real-time player presence on the map
+    // Real-time player presence — Identity & rank must match official player_profiles doc.
     match /player_presence/{userId} {
-      allow read: if isSignedIn();
-      allow create, update: if isSignedIn() && request.auth.uid == userId && isValidId(userId) &&
-                               isValidPresence(incoming());
-      allow delete: if isSignedIn() && request.auth.uid == userId && isValidId(userId);
+      allow get: if isSignedIn() && isValidId(userId);
+      allow list: if isSignedIn() &&
+                     isValidDistrict(resource.data.districtId);
+
+      allow create: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       isValidPresence(incoming()) &&
+                       matchesOfficialProfile(
+                         userId,
+                         incoming().name,
+                         incoming().rank,
+                         incoming().regionId
+                       );
+
+      allow update: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId) &&
+                       isValidPresence(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().regionId == existing().regionId &&
+                       matchesOfficialProfile(
+                         userId,
+                         incoming().name,
+                         incoming().rank,
+                         incoming().regionId
+                       ) &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'name', 'rank', 'districtId', 'avatar', 'position', 'status', 'lastPing'
+                       ]);
+
+      allow delete: if isSignedIn() &&
+                       request.auth.uid == userId &&
+                       isValidId(userId);
     }
 
-    // District public chat messages
+    // Public district chat messages — Sender name, rank & region verified against official profile.
     match /public_messages/{messageId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn() && isValidId(messageId) && isValidMessage(incoming());
+      allow get: if isSignedIn() && isValidId(messageId);
+      allow list: if isSignedIn() &&
+                     isValidDistrict(resource.data.districtId);
+
+      allow create: if isSignedIn() &&
+                       isValidId(messageId) &&
+                       isValidPublicMessage(incoming(), messageId) &&
+                       matchesOfficialProfile(
+                         request.auth.uid,
+                         incoming().senderName,
+                         incoming().senderRank,
+                         incoming().regionId
+                       );
+
       allow update, delete: if false;
     }
 
-    // Private conversations
+    // Private 1-to-1 conversations — Strictly restricted to the two distinct participants.
     match /private_conversations/{conversationId} {
-      allow read: if isSignedIn() && request.auth.uid in resource.data.participantIds;
-      allow create: if isSignedIn() && isValidId(conversationId) &&
+      allow get: if isSignedIn() &&
+                    isValidId(conversationId) &&
+                    (
+                      (resource != null && request.auth.uid in existing().participantIds) ||
+                      (
+                        resource == null &&
+                        conversationId.split('__').size() == 2 &&
+                        request.auth.uid in conversationId.split('__')
+                      )
+                    );
+
+      allow list: if isSignedIn() &&
+                     request.auth.uid in resource.data.participantIds;
+
+      allow create: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       isValidConversation(incoming(), conversationId) &&
                        request.auth.uid in incoming().participantIds &&
-                       incoming().participantIds.size() == 2;
-      allow update: if isSignedIn() && request.auth.uid in resource.data.participantIds &&
-                       incoming().participantIds == existing().participantIds;
+                       incoming().createdBy == request.auth.uid &&
+                       exists(/databases/$(database)/documents/player_profiles/$(incoming().participantIds[0])) &&
+                       exists(/databases/$(database)/documents/player_profiles/$(incoming().participantIds[1]));
+
+      allow update: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       request.auth.uid in existing().participantIds &&
+                       isValidConversation(incoming(), conversationId) &&
+                       incoming().id == existing().id &&
+                       incoming().participantIds == existing().participantIds &&
+                       incoming().participantNames == existing().participantNames &&
+                       incoming().createdBy == existing().createdBy &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'lastMessage', 'updatedAt'
+                       ]);
+
       allow delete: if false;
 
       match /messages/{messageId} {
-        allow read: if isSignedIn() &&
+        allow get: if isSignedIn() &&
+                      isValidId(conversationId) &&
+                      isValidId(messageId) &&
+                      exists(/databases/$(database)/documents/private_conversations/$(conversationId)) &&
+                      request.auth.uid in get(/databases/$(database)/documents/private_conversations/$(conversationId)).data.participantIds;
+
+        allow list: if isSignedIn() &&
+                       isValidId(conversationId) &&
+                       exists(/databases/$(database)/documents/private_conversations/$(conversationId)) &&
                        request.auth.uid in get(/databases/$(database)/documents/private_conversations/$(conversationId)).data.participantIds;
-        allow create: if isSignedIn() && isValidId(messageId) &&
-                         incoming().senderId == request.auth.uid &&
-                         incoming().content is string && incoming().content.size() <= 500 &&
-                         request.auth.uid in get(/databases/$(database)/documents/private_conversations/$(conversationId)).data.participantIds;
+
+        allow create: if isSignedIn() &&
+                         isValidId(conversationId) &&
+                         isValidId(messageId) &&
+                         exists(/databases/$(database)/documents/private_conversations/$(conversationId)) &&
+                         request.auth.uid in get(/databases/$(database)/documents/private_conversations/$(conversationId)).data.participantIds &&
+                         isValidPrivateMessage(
+                           incoming(),
+                           conversationId,
+                           messageId,
+                           get(/databases/$(database)/documents/private_conversations/$(conversationId)).data
+                         );
+
         allow update, delete: if false;
       }
     }
 
-    // World Events
+    // World Events — Read-only from clients; managed exclusively by backend/Admin SDK.
     match /world_events/{eventId} {
-      allow read: if isSignedIn();
+      allow get: if isSignedIn() && isValidId(eventId);
+      allow list: if isSignedIn() &&
+                     isValidDistrict(resource.data.districtId);
       allow write: if false;
     }
   }

@@ -5,14 +5,33 @@ import { auth, db, signInWithGoogle, logoutUser, handleFirestoreError, Operation
 import { UserProfile } from '../types/player';
 import { AvatarConfig, DEFAULT_AVATAR } from '../types/avatar';
 import { DistrictId } from '../types/world';
-import { Point2D } from '../game/isometric';
+import { Point2D, clampGridPosition } from '../game/isometric';
+
+import {
+  VALID_DISTRICT_IDS,
+  INITIAL_PROFILE_DEFAULTS,
+  MutableProfileFields,
+  sanitizeInitialCitizenName,
+  pickMutableProfileFields,
+} from '../security/securityHelpers';
+
+export {
+  VALID_DISTRICT_IDS,
+  INITIAL_PROFILE_DEFAULTS,
+  sanitizeInitialCitizenName,
+  pickMutableProfileFields,
+};
+export type { MutableProfileFields };
 
 interface AuthContextType {
   user: User | null;
   profile: UserProfile | null;
   loading: boolean;
   profileLoading: boolean;
-  updateProfile: (data: Partial<UserProfile>) => Promise<void>;
+  authLoading: boolean;
+  authError: string | null;
+  clearAuthError: () => void;
+  updateProfile: (data: Partial<MutableProfileFields>) => Promise<void>;
   updateAvatar: (avatar: AvatarConfig) => Promise<void>;
   changeDistrict: (districtId: DistrictId, spawnPos?: Point2D) => Promise<void>;
   updatePosition: (position: Point2D) => Promise<void>;
@@ -28,6 +47,8 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const [loading, setLoading] = useState(true);
   const [profileLoading, setProfileLoading] = useState(false);
+  const [authLoading, setAuthLoading] = useState(false);
+  const [authError, setAuthError] = useState<string | null>(null);
 
   const fetchOrCreateProfile = async (currentUser: User) => {
     setProfileLoading(true);
@@ -37,24 +58,24 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (snap.exists()) {
         setProfile(snap.data() as UserProfile);
       } else {
-        // Create initial founding citizen profile
+        const now = new Date().toISOString();
         const initialProfile: UserProfile = {
           userId: currentUser.uid,
-          name: currentUser.displayName?.slice(0, 32) || 'Citoyen Manga',
+          name: sanitizeInitialCitizenName(currentUser.displayName),
           tag: `#TC-${Math.floor(1000 + Math.random() * 9000)}`,
-          rank: 'E',
-          xp: 50,
-          tacoCoins: 500,
-          regionId: 'region_neo_taco_prime',
-          currentDistrictId: 'district_admin',
+          rank: INITIAL_PROFILE_DEFAULTS.rank,
+          xp: INITIAL_PROFILE_DEFAULTS.xp,
+          tacoCoins: INITIAL_PROFILE_DEFAULTS.tacoCoins,
+          regionId: INITIAL_PROFILE_DEFAULTS.regionId,
+          currentDistrictId: INITIAL_PROFILE_DEFAULTS.currentDistrictId,
           status: 'En exploration',
-          title: 'Citoyen Éveillé',
-          clan: 'Indépendant',
+          title: INITIAL_PROFILE_DEFAULTS.title,
+          clan: INITIAL_PROFILE_DEFAULTS.clan,
           bio: 'Nouveau résident éveillé dans les artères énergétiques de Neo-Taco Prime.',
           avatar: DEFAULT_AVATAR,
           position: { x: 7, y: 7 },
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
+          createdAt: now,
+          updatedAt: now,
         };
         await setDoc(profileRef, initialProfile);
         setProfile(initialProfile);
@@ -71,6 +92,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
       setUser(currentUser);
       if (currentUser) {
+        setAuthError(null);
         await fetchOrCreateProfile(currentUser);
       } else {
         setProfile(null);
@@ -86,16 +108,19 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     await fetchOrCreateProfile(user);
   };
 
-  const updateProfile = async (data: Partial<UserProfile>) => {
+  const updateProfile = async (data: Partial<MutableProfileFields>) => {
     if (!user || !profile) return;
+    const sanitized = pickMutableProfileFields(data);
+    if (Object.keys(sanitized).length === 0) return;
+
     const profileRef = doc(db, 'player_profiles', user.uid);
     try {
       const updatedFields = {
-        ...data,
+        ...sanitized,
         updatedAt: new Date().toISOString(),
       };
       await updateDoc(profileRef, updatedFields);
-      setProfile(prev => prev ? { ...prev, ...updatedFields } : null);
+      setProfile(prev => (prev ? { ...prev, ...updatedFields } : null));
     } catch (err) {
       console.error('Error updating profile:', err);
       handleFirestoreError(err, OperationType.UPDATE, `player_profiles/${user.uid}`);
@@ -109,27 +134,44 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
   const changeDistrict = async (districtId: DistrictId, spawnPos: Point2D = { x: 7, y: 7 }) => {
     if (!user || !profile) return;
-    await updateProfile({ currentDistrictId: districtId, position: spawnPos });
+    const safePos = clampGridPosition(spawnPos, 0, 13, 0, 13);
+    await updateProfile({ currentDistrictId: districtId, position: safePos });
   };
 
   const updatePosition = async (position: Point2D) => {
     if (!user || !profile) return;
+    const safePos = clampGridPosition(position, 0, 13, 0, 13);
     // Optimistic local update
-    setProfile(prev => prev ? { ...prev, position } : null);
+    setProfile(prev => (prev ? { ...prev, position: safePos } : null));
     const profileRef = doc(db, 'player_profiles', user.uid);
     try {
-      await updateDoc(profileRef, { position, updatedAt: new Date().toISOString() });
+      await updateDoc(profileRef, { position: safePos, updatedAt: new Date().toISOString() });
     } catch (err) {
       console.error('Error updating position:', err);
-      // Non-blocking for high-frequency position
+      // Non-blocking for high-frequency position updates
     }
   };
 
+  const clearAuthError = () => {
+    setAuthError(null);
+  };
+
   const handleLogin = async () => {
-    await signInWithGoogle();
+    if (authLoading) return;
+    setAuthError(null);
+    setAuthLoading(true);
+    try {
+      const result = await signInWithGoogle();
+      if (result.errorMessage) {
+        setAuthError(result.errorMessage);
+      }
+    } finally {
+      setAuthLoading(false);
+    }
   };
 
   const handleLogout = async () => {
+    setAuthError(null);
     await logoutUser();
     setProfile(null);
   };
@@ -141,6 +183,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         profile,
         loading,
         profileLoading,
+        authLoading,
+        authError,
+        clearAuthError,
         updateProfile,
         updateAvatar,
         changeDistrict,
